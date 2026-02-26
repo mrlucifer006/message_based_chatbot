@@ -1,0 +1,4 @@
+neonize
+requests
+ollama
+
