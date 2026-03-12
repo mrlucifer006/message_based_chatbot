@@ -13,16 +13,21 @@ logger = logging.getLogger(__name__)
 # Initialize the client with the database file
 client = NewClient("neonize.db")
 
-OLLAMA_MODEL = "llama3"
+OLLAMA_TEXT_MODEL = "llama3"
+OLLAMA_VISION_MODEL = "llava"          # Example vision model
+OLLAMA_AUDIO_MODEL = "qwen2-audio"     # Example audio model (if supported by your Ollama setup)
 
-def query_ollama(prompt):
+def query_ollama(prompt, model=OLLAMA_TEXT_MODEL, images=None):
     """
     Sends the user's message to the local Ollama instance using the ollama library.
+    Optionally includes media configuration (like images or audio) if supported.
     """
     try:
-        response = ollama.chat(model=OLLAMA_MODEL, messages=[
-            {'role': 'user', 'content': prompt},
-        ])
+        msg = {'role': 'user', 'content': prompt}
+        if images:
+            msg['images'] = images
+            
+        response = ollama.chat(model=model, messages=[msg])
         return response.get('message', {}).get('content', "I'm sorry, I couldn't process that.")
     except Exception as e:
         logger.error(f"Error communicating with Ollama: {e}")
@@ -63,27 +68,30 @@ def on_message(client, message: MessageEv):
             logger.info(f"Ignoring message from self (Device {sender_device}).")
             return
 
-    # Check if the message is a text message
+    # Check if the message is a text message, image, or audio
     text_content = ""
+    media_data = None
+    media_type = None
+
     if message.Message.conversation:
         text_content = message.Message.conversation
     elif message.Message.extendedTextMessage:
         text_content = message.Message.extendedTextMessage.text
+    elif message.Message.imageMessage:
+        media_type = "image"
+        text_content = message.Message.imageMessage.caption or ""
+        media_data = client.download_any(message.Message)
+    elif message.Message.audioMessage:
+        media_type = "audio"
+        text_content = "" # Audio messages typically do not have captions
+        media_data = client.download_any(message.Message)
     
-    if not text_content:
-        return
-
-    logger.info(f"Received message: {text_content}")
+    # Extract sender JID and normalize user ID
+    sender_jid = message.Info.MessageSource.Sender
+    user_id = getattr(sender_jid, 'User', str(sender_jid))
 
     # Check for activation/deactivation commands
-    # Normalized to lowercase for easier matching
     cmd = text_content.strip().lower()
-    
-    # Get the sender's JID to reply privately to them only
-    sender_jid = message.Info.MessageSource.Sender
-    
-    # Use the 'User' attribute of the JID as a unique identifier for the chat
-    user_id = getattr(sender_jid, 'User', str(sender_jid))
 
     if cmd == "destruction":
         ACTIVE_USERS.add(user_id)
@@ -100,8 +108,26 @@ def on_message(client, message: MessageEv):
         logger.info(f"Bot is inactive for user {user_id}. Ignoring message.")
         return
 
+    # Fallback prompts for media if no text was provided
+    if media_type == "image" and not text_content:
+        text_content = "Describe this image."
+    elif media_type == "audio" and not text_content:
+        text_content = "Please transcribe or process this audio."
+
+    if not text_content and not media_data:
+        return
+
+    # Choose model based on media type
+    if media_type == "image":
+        model_to_use = OLLAMA_VISION_MODEL
+    elif media_type == "audio":
+        model_to_use = OLLAMA_AUDIO_MODEL
+    else:
+        model_to_use = OLLAMA_TEXT_MODEL
+
     # Generate response using Ollama
-    response_text = query_ollama(text_content)
+    images_list = [media_data] if media_data else None
+    response_text = query_ollama(text_content, model=model_to_use, images=images_list)
     
     logger.info(f"Sending response: {response_text}")
 

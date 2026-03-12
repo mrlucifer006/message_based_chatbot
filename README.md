@@ -7,7 +7,7 @@ This bot listens to your WhatsApp messages, triggers activation or deactivation 
 ## Features
 
 - **WhatsApp Integration**: Hooks into WhatsApp Web using the `neonize` library.
-- **Local AI Processing**: Queries a locally running Ollama instance (`llama3` model) to maintain privacy and offline capability.
+- **Multimodal AI Processing**: Queries a locally running Ollama instance to handle text (`llama3`), images (`llava`), and audio (`qwen2-audio`).
 - **Activation/Deactivation Toggle**: Users can turn the bot on (`destruction`) and off (`bellion`) per-chat using specific keywords.
 - **Self-Message Filtering**: Ignores messages sent from other devices to avoid infinite loops or the bot replying to itself.
 
@@ -15,10 +15,10 @@ This bot listens to your WhatsApp messages, triggers activation or deactivation 
 
 1. **Python 3.8+**
 2. **Ollama**: You must have [Ollama](https://ollama.com/) installed and running locally on your machine.
-3. **Llama 3 Model**: Pull the `llama3` model via Ollama.
-   ```bash
-   ollama run llama3
-   ```
+3. **Llama Models**: Pull the required models via Ollama.
+   - Text Model: `ollama run llama3`
+   - Vision Model (for images): `ollama run llava`
+   - Audio Model (for audio): `ollama run qwen2-audio` (or your preferred compatible audio model).
 4. **FFmpeg**: Required by `neonize` for handling media. Make sure FFmpeg is installed and added to your system's PATH, or use the pre-packaged FFmpeg directory.
 
 ## Installation

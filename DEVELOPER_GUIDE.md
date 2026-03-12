@@ -27,15 +27,21 @@ The application revolves around the `NewClient` instance from `neonize`.
    - Maintains a set of user JIDs (WhatsApp user identifiers).
    - Looks for `destruction` to add a user to the active set, and `bellion` to remove them.
    - If a user is not in `ACTIVE_USERS`, incoming messages are simply dropped/ignored.
-5. **Ollama Integration (`query_ollama`)**:
+5. **Media Handling & Routing**:
+   - Downloads media payloads (images or audio) using `client.download_any(message.Message)`.
+   - Based on the media type, dynamically selects the target Ollama model (`OLLAMA_VISION_MODEL` or `OLLAMA_AUDIO_MODEL`) instead of the default text model.
+6. **Ollama Integration (`query_ollama`)**:
    - Invokes `ollama.chat()` asynchronously. Sets the `'role'` to `'user'` and passes the message content.
+   - For multimodal inputs, it injects the downloaded raw byte data directly into the `images` parameter of Ollama API.
 
 ## Making Modifications
 
-### Changing the AI Model
-To switch from `llama3` to a different model (e.g., `mistral`, `gemma`), simply modify the global variable in `main.py`:
+### Changing the AI Models
+You can configure which models are utilized for different types of data at the top of `main.py`:
 ```python
-OLLAMA_MODEL = "mistral"
+OLLAMA_TEXT_MODEL = "llama3"
+OLLAMA_VISION_MODEL = "llava"          # Used for image processing
+OLLAMA_AUDIO_MODEL = "qwen2-audio"     # Used for audio transcription/processing
 ```
 Ensure that you have pulled the new model locally using the command `ollama pull <model_name>`.
 
