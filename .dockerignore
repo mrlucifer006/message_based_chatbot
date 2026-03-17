@@ -1,0 +1,26 @@
+# Git
+.git
+.gitattributes
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+dist
+build
+
+# FFmpeg binaries (already installed in Docker image via apt)
+ffmpeg/
+
+# IDE
+.vscode
+.idea
+*.swp
+
+# Session database (mounted as volume instead)
+neonize.db
+
+# Docs
+*.md
+!README.md

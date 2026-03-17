@@ -1,4 +1,6 @@
 neonize
 requests
 ollama
-
+flask
+qrcode[pil]
+gunicorn

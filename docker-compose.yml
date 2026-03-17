@@ -1,0 +1,20 @@
+services:
+  chatbot:
+    build: .
+    container_name: whatsapp-bot
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      # Persist the WhatsApp session database across container restarts
+      - ./neonize.db:/app/neonize.db
+    environment:
+      - ADMIN_PASSWORD=change-me
+      - OLLAMA_TEXT_MODEL=llama3
+      - OLLAMA_VISION_MODEL=llava
+      - OLLAMA_AUDIO_MODEL=qwen2-audio
+      - FLASK_PORT=5000
+      # Point to the Ollama instance on the host machine
+      - OLLAMA_HOST=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

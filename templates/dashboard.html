@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Bot — Developer Dashboard</title>
+    <meta name="description" content="Developer dashboard for the WhatsApp Llama3 Chatbot. Monitor active users, system status, and manage neonize sessions.">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0df20d",
+                        "background-light": "#f5f8f5",
+                        "background-dark": "#050a05",
+                        "card-dark": "#0a140a",
+                        "danger": "#ff003c"
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .cyber-grid {
+            background-image: linear-gradient(to right, rgba(13, 242, 13, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(13, 242, 13, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .neon-glow { box-shadow: 0 0 10px rgba(13, 242, 13, 0.2); }
+        .neon-border { border: 1px solid rgba(13, 242, 13, 0.3); }
+
+        /* Modal */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(4px);
+            z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 24px; right: 24px; z-index: 2000;
+            padding: 12px 20px; border-radius: 4px; font-size: 13px; font-weight: 600;
+            animation: slideIn 0.3s ease, fadeOut 0.3s ease 3s forwards;
+            max-width: 380px;
+        }
+        .toast.success { background: rgba(13,242,13,0.15); border: 1px solid rgba(13,242,13,0.4); color: #0df20d; }
+        .toast.error { background: rgba(255,0,60,0.15); border: 1px solid rgba(255,0,60,0.4); color: #ff003c; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; pointer-events: none; } }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen cyber-grid">
+    <div class="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Header -->
+        <header class="flex items-center justify-between border-b border-primary/20 pb-6 mb-8">
+            <div class="flex items-center gap-3">
+                <div class="bg-primary/10 p-2 rounded-lg neon-border">
+                    <span class="material-symbols-outlined text-primary text-3xl">bolt</span>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-primary">WhatsApp Bot Dashboard</h1>
+                    <p class="text-xs font-mono text-primary/60 tracking-widest uppercase">Neonize + Ollama · Developer Control</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-primary/40 text-[10px] font-mono animate-pulse">
+                <span class="material-symbols-outlined text-sm">sync</span>
+                AUTO-REFRESH
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+            <!-- ─── Sidebar ─── -->
+            <div class="lg:col-span-4 space-y-6">
+
+                <!-- Connection Status -->
+                <section id="status-card" class="bg-card-dark neon-border p-6 rounded-lg relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-2 opacity-10">
+                        <span id="status-bg-icon" class="material-symbols-outlined text-6xl">sensors_off</span>
+                    </div>
+                    <h2 class="text-sm font-bold text-primary/60 mb-4 uppercase tracking-widest">Connection Status</h2>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">Status</span>
+                            <div class="flex items-center gap-2">
+                                <span id="status-dot" class="h-2 w-2 rounded-full bg-danger animate-pulse"></span>
+                                <span id="status-label" class="text-danger font-bold uppercase text-sm">Disconnected</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">Uptime</span>
+                            <span id="stat-uptime" class="text-slate-100 font-mono">0h 0m 0s</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">Active Users</span>
+                            <span id="stat-users-count" class="text-slate-100 font-mono">0</span>
+                        </div>
+                    </div>
+                    <div class="mt-6 pt-6 border-t border-primary/10">
+                        <p class="text-xs font-bold text-primary/60 mb-3 uppercase">Active Models</p>
+                        <div id="model-tags" class="flex flex-wrap gap-2">
+                            <!-- filled by JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Active Users -->
+                <section class="bg-card-dark neon-border p-6 rounded-lg">
+                    <h2 class="text-sm font-bold text-primary/60 mb-4 uppercase tracking-widest">Active Sessions</h2>
+                    <div id="users-content">
+                        <div class="flex flex-col items-center justify-center py-10 border border-dashed border-primary/20 rounded">
+                            <span class="material-symbols-outlined text-primary/20 text-4xl mb-2">person_off</span>
+                            <p class="text-slate-500 text-xs italic">No active users found</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Danger Zone -->
+                <section class="border border-danger/40 bg-danger/5 p-6 rounded-lg">
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="material-symbols-outlined text-danger text-xl">warning</span>
+                        <h2 class="text-sm font-bold text-danger uppercase tracking-widest">Danger Zone</h2>
+                    </div>
+                    <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                        Deleting the session database will force-logout all devices and erase cached credentials.
+                        This action <strong class="text-danger">cannot be undone</strong>.
+                    </p>
+                    <button id="btn-delete-db" onclick="openDeleteModal()"
+                        class="w-full py-2 rounded border border-danger text-danger hover:bg-danger hover:text-white transition-all text-xs font-bold uppercase tracking-wider cursor-pointer">
+                        Delete Session Database
+                    </button>
+                </section>
+            </div>
+
+            <!-- ─── Main Content: QR / Connected ─── -->
+            <div class="lg:col-span-8 space-y-6">
+                <section id="qr-card" class="bg-card-dark neon-border p-8 rounded-lg flex flex-col items-center h-full min-h-[500px] justify-center text-center">
+                    <div id="qr-content">
+                        <!-- QR or connected badge — filled by JS -->
+                        <div class="mb-8">
+                            <h2 class="text-2xl font-bold text-primary mb-2">WhatsApp Login</h2>
+                            <p class="text-slate-400 max-w-md mx-auto">Initializing bot session...</p>
+                        </div>
+                        <div class="flex items-center gap-2 text-primary/40 text-[10px] font-mono animate-pulse mt-8">
+                            <span class="material-symbols-outlined text-sm">sync</span>
+                            AWAITING QR CODE...
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-12 pt-6 border-t border-primary/10 flex flex-col sm:flex-row justify-between items-center gap-2 text-[10px] text-primary/40 font-mono tracking-widest uppercase">
+            <div>RUNTIME: PYTHON + GUNICORN</div>
+            <div id="footer-stats" class="flex gap-4">
+                <span id="footer-uptime">UPTIME: --</span>
+                <span id="footer-users">USERS: 0</span>
+            </div>
+            <div>© 2026 WHATSAPP BOT SYSTEMS</div>
+        </footer>
+    </div>
+
+    <!-- ─── Delete Confirmation Modal ─── -->
+    <div class="modal-overlay" id="delete-modal">
+        <div class="bg-card-dark neon-border rounded-lg p-8 w-[90%] max-w-md">
+            <div class="flex items-center gap-2 mb-2">
+                <span class="material-symbols-outlined text-danger text-2xl">delete_forever</span>
+                <h3 class="text-lg font-bold text-danger">Confirm Database Deletion</h3>
+            </div>
+            <p class="text-xs text-slate-400 mb-6 leading-relaxed">
+                This will permanently delete the WhatsApp session. You'll need to scan a new QR code to reconnect.
+                Enter the admin password to confirm.
+            </p>
+            <input type="password" id="delete-password" placeholder="Enter admin password" autocomplete="off"
+                class="w-full px-4 py-3 bg-background-dark border border-primary/30 rounded text-slate-100 font-mono text-sm
+                       focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 mb-6 placeholder:text-slate-600">
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeDeleteModal()"
+                    class="px-5 py-2 rounded border border-primary/30 text-primary/60 hover:text-primary hover:border-primary transition-colors text-xs font-bold uppercase cursor-pointer">
+                    Cancel
+                </button>
+                <button id="btn-confirm-delete" onclick="confirmDelete()"
+                    class="px-5 py-2 rounded bg-danger text-white hover:opacity-80 transition-opacity text-xs font-bold uppercase cursor-pointer">
+                    Delete Database
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ─── API Calls ───────────────────────────
+        async function fetchStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                updateStatusUI(data);
+                updateUsersUI(data);
+            } catch (e) { console.error('Status fetch failed:', e); }
+        }
+
+        async function fetchQR() {
+            try {
+                const res = await fetch('/api/qr');
+                const data = await res.json();
+                updateQRUI(data);
+            } catch (e) { console.error('QR fetch failed:', e); }
+        }
+
+        // ─── Status UI ──────────────────────────
+        function updateStatusUI(data) {
+            const dot = document.getElementById('status-dot');
+            const label = document.getElementById('status-label');
+            const bgIcon = document.getElementById('status-bg-icon');
+
+            if (data.is_connected) {
+                dot.className = 'h-2 w-2 rounded-full bg-primary animate-pulse';
+                label.className = 'text-primary font-bold uppercase text-sm';
+                label.textContent = 'Connected';
+                bgIcon.textContent = 'sensors';
+            } else {
+                dot.className = 'h-2 w-2 rounded-full bg-danger animate-pulse';
+                label.className = 'text-danger font-bold uppercase text-sm';
+                label.textContent = 'Disconnected';
+                bgIcon.textContent = 'sensors_off';
+            }
+
+            document.getElementById('stat-uptime').textContent = data.uptime;
+            document.getElementById('stat-users-count').textContent = data.active_users_count;
+            document.getElementById('footer-uptime').textContent = 'UPTIME: ' + data.uptime;
+            document.getElementById('footer-users').textContent = 'USERS: ' + data.active_users_count;
+
+            // Model tags
+            const tagsEl = document.getElementById('model-tags');
+            if (data.models) {
+                tagsEl.innerHTML = `
+                    <span class="px-2 py-1 rounded bg-primary/10 border border-primary/30 text-primary text-[10px] font-bold">${data.models.text.toUpperCase()}</span>
+                    <span class="px-2 py-1 rounded bg-primary/10 border border-primary/30 text-primary text-[10px] font-bold">${data.models.vision.toUpperCase()}</span>
+                    <span class="px-2 py-1 rounded bg-primary/5 border border-primary/20 text-primary/50 text-[10px] font-bold">${data.models.audio.toUpperCase()}</span>
+                `;
+            }
+        }
+
+        // ─── QR UI ──────────────────────────────
+        let lastConnectedState = null;
+
+        function updateQRUI(data) {
+            const container = document.getElementById('qr-content');
+
+            fetch('/api/status').then(r => r.json()).then(status => {
+                if (status.is_connected) {
+                    if (lastConnectedState === true) return; // no re-render
+                    lastConnectedState = true;
+                    container.innerHTML = `
+                        <div class="mb-6">
+                            <span class="material-symbols-outlined text-primary text-6xl mb-4">check_circle</span>
+                        </div>
+                        <h2 class="text-2xl font-bold text-primary mb-2">WhatsApp Connected</h2>
+                        <p class="text-slate-400 max-w-md mx-auto mb-8">Bot session is active. No QR code needed.</p>
+                        <div class="px-6 py-3 rounded bg-primary/10 neon-border inline-flex items-center gap-2">
+                            <span class="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
+                            <span class="text-primary font-bold text-sm uppercase">Session Active</span>
+                        </div>
+                    `;
+                    return;
+                }
+
+                lastConnectedState = false;
+
+                if (data.qr) {
+                    container.innerHTML = `
+                        <div class="mb-8">
+                            <h2 class="text-2xl font-bold text-primary mb-2">WhatsApp Login</h2>
+                            <p class="text-slate-400 max-w-md mx-auto">Scan the QR code below with your WhatsApp mobile app to authorize the bot session.</p>
+                        </div>
+                        <div class="relative group">
+                            <div class="absolute -inset-1 bg-primary/20 rounded-xl blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
+                            <div class="relative p-4 bg-white rounded-lg">
+                                <img src="${data.qr}" alt="WhatsApp Login QR Code" class="w-60 h-60">
+                            </div>
+                        </div>
+                        <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-2xl">
+                            <div class="flex flex-col items-center gap-2">
+                                <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold border border-primary/30">1</div>
+                                <p class="text-xs text-slate-300">Open WhatsApp on your phone</p>
+                            </div>
+                            <div class="flex flex-col items-center gap-2">
+                                <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold border border-primary/30">2</div>
+                                <p class="text-xs text-slate-300">Go to Linked Devices</p>
+                            </div>
+                            <div class="flex flex-col items-center gap-2">
+                                <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold border border-primary/30">3</div>
+                                <p class="text-xs text-slate-300">Tap on Link a Device</p>
+                            </div>
+                        </div>
+                        <div class="mt-12 flex items-center gap-2 text-primary/40 text-[10px] font-mono animate-pulse">
+                            <span class="material-symbols-outlined text-sm">sync</span>
+                            AWAITING INCOMING CONNECTION...
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `
+                        <div class="mb-8">
+                            <h2 class="text-2xl font-bold text-primary mb-2">WhatsApp Login</h2>
+                            <p class="text-slate-400 max-w-md mx-auto">Initializing bot session...</p>
+                        </div>
+                        <div class="py-10">
+                            <span class="material-symbols-outlined text-primary/20 text-6xl animate-pulse">qr_code_2</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-primary/40 text-[10px] font-mono animate-pulse">
+                            <span class="material-symbols-outlined text-sm">sync</span>
+                            AWAITING QR CODE...
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        // ─── Active Users UI ────────────────────
+        function updateUsersUI(data) {
+            const container = document.getElementById('users-content');
+
+            if (!data.active_users || data.active_users.length === 0) {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-10 border border-dashed border-primary/20 rounded">
+                        <span class="material-symbols-outlined text-primary/20 text-4xl mb-2">person_off</span>
+                        <p class="text-slate-500 text-xs italic">No active users found</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const items = data.active_users.map(user => `
+                <div class="flex items-center gap-3 px-4 py-3 rounded border border-primary/20 bg-primary/5 hover:border-primary/40 transition-colors">
+                    <span class="material-symbols-outlined text-primary text-lg">person</span>
+                    <span class="font-mono text-sm text-slate-200">${user}</span>
+                    <span class="ml-auto h-2 w-2 rounded-full bg-primary animate-pulse"></span>
+                </div>
+            `).join('');
+
+            container.innerHTML = `<div class="space-y-2">${items}</div>`;
+        }
+
+        // ─── Delete Modal ────────────────────────
+        function openDeleteModal() {
+            document.getElementById('delete-modal').classList.add('active');
+            const input = document.getElementById('delete-password');
+            input.value = '';
+            input.focus();
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').classList.remove('active');
+        }
+
+        async function confirmDelete() {
+            const password = document.getElementById('delete-password').value;
+            const btn = document.getElementById('btn-confirm-delete');
+
+            if (!password) { showToast('Enter the admin password.', 'error'); return; }
+
+            btn.textContent = 'DELETING...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/delete-db', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    closeDeleteModal();
+                    lastConnectedState = null;
+                } else {
+                    showToast(data.error || 'Deletion failed.', 'error');
+                }
+            } catch (e) {
+                showToast('Network error.', 'error');
+            } finally {
+                btn.textContent = 'DELETE DATABASE';
+                btn.disabled = false;
+            }
+        }
+
+        // ─── Toast ───────────────────────────────
+        function showToast(message, type = 'success') {
+            document.querySelectorAll('.toast').forEach(t => t.remove());
+            const el = document.createElement('div');
+            el.className = `toast ${type}`;
+            el.textContent = message;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        // Enter key in password field
+        document.getElementById('delete-password').addEventListener('keydown', e => {
+            if (e.key === 'Enter') confirmDelete();
+        });
+
+        // Close modal on overlay click
+        document.getElementById('delete-modal').addEventListener('click', e => {
+            if (e.target === e.currentTarget) closeDeleteModal();
+        });
+
+        // ─── Auto-Refresh ────────────────────────
+        function refreshAll() { fetchStatus(); fetchQR(); }
+        refreshAll();
+        setInterval(refreshAll, 5000);
+    </script>
+</body>
+</html>

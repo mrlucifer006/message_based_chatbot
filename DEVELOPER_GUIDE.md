@@ -1,71 +1,218 @@
 # Developer Guide
 
-Welcome to the Developer Guide for the WhatsApp Llama3 Chatbot project. This document offers insight into the architecture, the main components of the codebase, and how you can extend or debug the bot.
+Welcome to the Developer Guide for the WhatsApp Llama3 Chatbot project. This document covers the architecture, the developer dashboard, local development, and Docker deployment.
 
 ## Project Structure
 
-- **`main.py`**: The core entry point of the bot. Handles WhatsApp event listening, state tracking, and Ollama queries.
-- **`requirements.txt`**: Contains the necessary Python dependencies (`neonize`, `requests`, `ollama`).
-- **`neonize.db`**: An SQLite database automatically created by `neonize` to securely store WhatsApp session data and login tokens across restarts.
-- **`sample.py`**: A small script demonstrating how to directly instantiate the `ollama` python client and test the Llama3 model outside of WhatsApp.
-- **`debug_proto.py`**: A utility script used to inspect and dump the Protobuf (`MessageEv`, `MessageInfo`, etc.) definitions inside `neonize`. Very helpful when you need to understand the nested structure of incoming events.
-- **`ffmpeg/`**: Contains binaries for FFmpeg, which is required by `neonize` to process and encode media assets (audio, video, images) sent via WhatsApp.
+- **`main.py`**: Core entry point — runs the neonize WhatsApp client and the Flask developer dashboard side by side via threading.
+- **`templates/dashboard.html`**: Single-page developer dashboard UI (dark theme, auto-refreshing).
+- **`requirements.txt`**: Python dependencies (`neonize`, `requests`, `ollama`, `flask`, `qrcode[pil]`, `gunicorn`).
+- **`neonize.db`**: SQLite database auto-created by neonize to store WhatsApp session data.
+- **`debug_proto.py`**: Utility to inspect neonize Protobuf event structures.
+- **`ffmpeg/`**: FFmpeg binaries for media processing (local dev only — Docker installs via apt).
+- **`Dockerfile`**: Container image definition (python:3.11-slim + gunicorn).
+- **`docker-compose.yml`**: Docker Compose service definition with volume mounts and env vars.
+- **`.dockerignore`**: Excludes unnecessary files from the Docker build context.
 
 ## Core Architecture (`main.py`)
 
-The application revolves around the `NewClient` instance from `neonize`.
+The application runs two systems in parallel:
 
-1. **Initialization**: The client hooks into WhatsApp using the `neonize.db` for session recovery.
-2. **Event Handlers**:
-   - `@client.event(ConnectedEv)`: Logs successful connection.
-   - `@client.event(PairStatusEv)`: Logs device pairing status.
-   - `@client.event(MessageEv)`: The main logic handler for incoming messages.
-3. **Message Filtering (`on_message`)**:
-   - The handler ignores messages sent by the bot's own auxiliary clients (`sender_device != 0`) to prevent loopbacks.
-   - Extracts `conversation` or `extendedTextMessage.text` to fetch the actual string content sent.
-4. **State Management (`ACTIVE_USERS`)**:
-   - Maintains a set of user JIDs (WhatsApp user identifiers).
-   - Looks for `destruction` to add a user to the active set, and `bellion` to remove them.
-   - If a user is not in `ACTIVE_USERS`, incoming messages are simply dropped/ignored.
-5. **Media Handling & Routing**:
-   - Downloads media payloads (images or audio) using `client.download_any(message.Message)`.
-   - Based on the media type, dynamically selects the target Ollama model (`OLLAMA_VISION_MODEL` or `OLLAMA_AUDIO_MODEL`) instead of the default text model.
-6. **Ollama Integration (`query_ollama`)**:
-   - Invokes `ollama.chat()` asynchronously. Sets the `'role'` to `'user'` and passes the message content.
-   - For multimodal inputs, it injects the downloaded raw byte data directly into the `images` parameter of Ollama API.
+1. **Neonize WhatsApp client** — runs in a daemon thread, handles message events
+2. **Flask/gunicorn web server** — serves the developer dashboard and REST API
+
+### Shared State
+
+A global `app_state` dict is shared between both systems:
+```python
+app_state = {
+    "qr_codes": [],         # Latest QR strings from QREv
+    "is_connected": False,  # Set by ConnectedEv
+    "active_users": set(),  # Users who sent "destruction"
+    "start_time": time.time(),
+}
+```
+
+### Event Handlers
+
+| Event | Handler | Description |
+|---|---|---|
+| `QREv` | `on_qr` | Captures QR code strings for web display |
+| `ConnectedEv` | `on_connected` | Marks connection as active, clears QR |
+| `PairStatusEv` | `on_pair_status` | Logs device pairing status |
+| `MessageEv` | `on_message` | Handles incoming messages, activation commands, Ollama queries |
+
+### API Endpoints
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/` | GET | Dashboard HTML page |
+| `/api/status` | GET | JSON: connection state, uptime, active users, model config |
+| `/api/qr` | GET | Base64-encoded QR code PNG (or null if connected) |
+| `/api/delete-db` | POST | Password-protected database deletion + client restart |
+
+---
+
+## Local Development
+
+### Prerequisites
+- Python 3.8+
+- [Ollama](https://ollama.com/) installed and running locally
+- Required models pulled: `ollama pull llama3`, `ollama pull llava`, `ollama pull qwen2-audio`
+
+### Setup
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+Open `http://localhost:5000` to access the developer dashboard. Scan the QR code shown on the page with WhatsApp → **Linked Devices → Link a Device**.
+
+---
+
+## Docker Deployment
+
+### Quick Start (Docker Compose)
+```bash
+# Build and start the container
+docker-compose up --build -d
+
+# View logs
+docker-compose logs -f chatbot
+
+# Stop the container
+docker-compose down
+```
+
+Open `http://localhost:5000` (or your server's IP) to access the dashboard.
+
+### Building the Docker Image Manually
+```bash
+# Build the image
+docker build -t whatsapp-bot .
+
+# Run the container
+docker run -d \
+  --name whatsapp-bot \
+  -p 5000:5000 \
+  -v ./neonize.db:/app/neonize.db \
+  -e ADMIN_PASSWORD="change-me" \
+  -e OLLAMA_HOST="http://host.docker.internal:11434" \
+  --add-host=host.docker.internal:host-gateway \
+  whatsapp-bot
+```
+
+### Exporting the Docker Image as a File
+
+To share the container image without a registry:
+
+```bash
+# Save the image to a .tar file
+docker save -o whatsapp-bot.tar whatsapp-bot
+
+# Load it on another machine
+docker load -i whatsapp-bot.tar
+```
+
+### Pushing to Docker Hub (Share via Link)
+
+```bash
+# Tag the image
+docker tag whatsapp-bot yourusername/whatsapp-bot:latest
+
+# Log in to Docker Hub
+docker login
+
+# Push the image
+docker push yourusername/whatsapp-bot:latest
+```
+
+Others can then pull and run it:
+```bash
+docker pull yourusername/whatsapp-bot:latest
+docker run -d -p 5000:5000 --name whatsapp-bot yourusername/whatsapp-bot:latest
+```
+
+### Essential Docker Commands
+
+| Command | Description |
+|---|---|
+| `docker-compose up --build -d` | Build image and start container in background |
+| `docker-compose down` | Stop and remove the container |
+| `docker-compose logs -f chatbot` | Follow live container logs |
+| `docker ps` | List running containers |
+| `docker exec -it whatsapp-bot bash` | Open a shell inside the container |
+| `docker restart whatsapp-bot` | Restart the container |
+| `docker stop whatsapp-bot` | Stop the container |
+| `docker rm whatsapp-bot` | Remove a stopped container |
+| `docker images` | List all local images |
+| `docker rmi whatsapp-bot` | Delete the image |
+| `docker save -o file.tar whatsapp-bot` | Export image to a file |
+| `docker load -i file.tar` | Import image from a file |
+
+### Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `ADMIN_PASSWORD` | `change-me` | Password for deleting `neonize.db` from the dashboard |
+| `OLLAMA_TEXT_MODEL` | `llama3` | Model for text messages |
+| `OLLAMA_VISION_MODEL` | `llava` | Model for image processing |
+| `OLLAMA_AUDIO_MODEL` | `qwen2-audio` | Model for audio processing |
+| `FLASK_PORT` | `5000` | Dashboard port |
+| `OLLAMA_HOST` | (Ollama default) | URL of the Ollama server (set to `http://host.docker.internal:11434` in Docker) |
+
+### Creating a New Container from Scratch
+
+1. **Clone the repository**:
+   ```bash
+   git clone <your-repo-url>
+   cd message_based_chatbot
+   ```
+
+2. **Make sure Docker and Ollama are running** on the host machine.
+
+3. **Build and start**:
+   ```bash
+   docker-compose up --build -d
+   ```
+
+4. **Open the dashboard** at `http://localhost:5000` and scan the QR code.
+
+5. **Test the bot**: Send `destruction` to the WhatsApp number linked to the bot to activate it, then send a message.
+
+---
 
 ## Making Modifications
 
 ### Changing the AI Models
-You can configure which models are utilized for different types of data at the top of `main.py`:
+Configure models via environment variables or at the top of `main.py`:
 ```python
-OLLAMA_TEXT_MODEL = "llama3"
-OLLAMA_VISION_MODEL = "llava"          # Used for image processing
-OLLAMA_AUDIO_MODEL = "qwen2-audio"     # Used for audio transcription/processing
+OLLAMA_TEXT_MODEL = os.environ.get("OLLAMA_TEXT_MODEL", "llama3")
+OLLAMA_VISION_MODEL = os.environ.get("OLLAMA_VISION_MODEL", "llava")
+OLLAMA_AUDIO_MODEL = os.environ.get("OLLAMA_AUDIO_MODEL", "qwen2-audio")
 ```
-Ensure that you have pulled the new model locally using the command `ollama pull <model_name>`.
+
+### Adding New Commands
+Extend the conditional checks in the `on_message` function:
+```python
+cmd = text_content.strip().lower()
+
+if cmd == "status":
+    client_instance.send_message(sender_jid, "Systems operational. Ollama AI is online.")
+    return
+```
 
 ### Customizing the System Prompt
-By default, the script only passes the user's message. If you want the bot to have a specific persona, modify the `messages` list within `query_ollama`:
+Add a system prompt to `query_ollama`:
 ```python
-response = ollama.chat(model=OLLAMA_MODEL, messages=[
+response = ollama.chat(model=model, messages=[
     {'role': 'system', 'content': 'You are a sarcastic but helpful assistant.'},
     {'role': 'user', 'content': prompt},
 ])
 ```
 
-### Adding New Commands
-You can add more commands by extending the conditional checks in the `on_message` function:
-```python
-cmd = text_content.strip().lower()
-
-if cmd == "status":
-    client.send_message(sender_jid, "Systems operational. Ollama AI is online.")
-    return
-```
-
 ## Debugging
 
-If you are dealing with new WhatsApp message types (e.g., image attachments, location pins):
-1. Run `python debug_proto.py` to explore the Protobuf fields available in the `neonize` objects.
-2. Inspect the raw `MessageEv` structure logged in your console to find where the payload data sits.
+- Run `python debug_proto.py` to explore neonize Protobuf fields.
+- Check container logs: `docker-compose logs -f chatbot`
+- Check the dashboard at `http://localhost:5000/api/status` for JSON system state.
