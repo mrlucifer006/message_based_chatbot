@@ -1,6 +1,7 @@
 # Developer Guide
 
 Welcome to the Developer Guide for the WhatsApp Llama3 Chatbot project. This document covers the architecture, the developer dashboard, local development, and Docker deployment.
+For an overarching functional and technical description, please refer to the [Project Details](PROJECT_DETAILS.md).
 
 ## Project Structure
 

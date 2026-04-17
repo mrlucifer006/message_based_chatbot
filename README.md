@@ -10,6 +10,7 @@ This bot listens to your WhatsApp messages, triggers activation or deactivation 
 - **Multimodal AI Processing**: Queries a locally running Ollama instance to handle text (`llama3`), images (`llava`), and audio (`qwen2-audio`).
 - **Activation/Deactivation Toggle**: Users can turn the bot on (`destruction`) and off (`bellion`) per-chat using specific keywords.
 - **Self-Message Filtering**: Ignores messages sent from other devices to avoid infinite loops or the bot replying to itself.
+- **Developer Dashboard**: A built-in web interface at `http://localhost:5000` to monitor status, view pairing QR codes, and manage the database.
 
 ## Prerequisites
 
@@ -36,12 +37,17 @@ This bot listens to your WhatsApp messages, triggers activation or deactivation 
    ```bash
    python main.py
    ```
-2. **Scan the QR Code**: The first time you run the bot, it will prompt you in the terminal to scan a QR code using your WhatsApp app to pair a new device.
+2. **Scan the QR Code**: Open the dashboard at `http://localhost:5000`. The first time you run the bot, a QR code will be displayed here. Scan it using your WhatsApp app to pair the device.
 3. **Bot State Commands**: In any WhatsApp conversation with the number hosting the bot, use the following commands:
    - `destruction`: Activates the bot for that specific user "chat". The bot will reply with "Bot Activated. Stand by for relay."
    - `bellion`: Deactivates the bot. The bot will stop routing messages to Llama3 and reply with "Bot Deactivated. Relay stopped."
 
 Once activated via the `destruction` command, any subsequent text messages sent by the user will be routed to the local Ollama instance, and the bot will reply with the generated response.
+
+## Documentation
+
+- **[Developer Guide](DEVELOPER_GUIDE.md)**: Instructions on local development, Docker deployment, and extending the codebase.
+- **[Project Details](PROJECT_DETAILS.md)**: An in-depth overview of the application components and data flows.
 
 ## Notes
 
