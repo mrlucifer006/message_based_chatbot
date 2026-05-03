@@ -63,7 +63,30 @@ def on_qr(client_instance, qr_data: bytes):
     qr_string = qr_data.decode("utf-8") if isinstance(qr_data, bytes) else str(qr_data)
     app_state["qr_codes"] = [qr_string]
     app_state["is_connected"] = False
-    logger.info(f"QR code received. Scan via dashboard at http://localhost:{FLASK_PORT}")
+    
+    # Print QR to terminal
+    print("\n" + "="*50)
+    print(" SCAN THIS QR CODE TO LOG IN TO WHATSAPP")
+    print("="*50 + "\n")
+    try:
+        import sys
+        import io
+        import os
+        
+        # Force terminal to UTF-8 on Windows
+        if sys.platform == "win32":
+            os.system("chcp 65001 > nul")
+            
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(encoding='utf-8')
+            
+        import segno
+        segno.make_qr(qr_string).terminal(compact=True)
+    except Exception as e:
+        logger.error(f"Failed to print QR to terminal: {e}")
+    print("\n" + "="*50 + "\n")
+    
+    logger.info(f"QR code received. Scan via dashboard at http://localhost:{FLASK_PORT} or terminal.")
 
 
 @client.event(ConnectedEv)
