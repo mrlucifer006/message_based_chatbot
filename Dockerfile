@@ -1,42 +1,51 @@
-# ─── Build Stage ──────────────────────────────────────────────────────────────
-FROM python:3.11-slim AS base
+# syntax=docker/dockerfile:1
 
-# System dependencies required by neonize and Pillow (for QR code generation)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libc6-dev \
-    libmagic1 \
-    ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+# Comments are provided throughout this file to help you get started.
+# If you need more help, visit the Dockerfile reference guide at
+# https://docs.docker.com/go/dockerfile-reference/
+
+# Want to help us make this template better? Share your feedback here: https://forms.gle/ybq9Krt8jtBL3iCk7
+
+ARG PYTHON_VERSION=3.10.10
+FROM python:${PYTHON_VERSION}-slim as base
+
+# Prevents Python from writing pyc files.
+ENV PYTHONDONTWRITEBYTECODE=1
+
+# Keeps Python from buffering stdout and stderr to avoid situations where
+# the application crashes without emitting any logs due to buffering.
+ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install Python dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Create a non-privileged user that the app will run under.
+# See https://docs.docker.com/go/dockerfile-user-best-practices/
+ARG UID=10001
+RUN adduser \
+    --disabled-password \
+    --gecos "" \
+    --home "/nonexistent" \
+    --shell "/sbin/nologin" \
+    --no-create-home \
+    --uid "${UID}" \
+    appuser
 
-# Copy application code
-COPY main.py .
-COPY templates/ templates/
+# Download dependencies as a separate step to take advantage of Docker's caching.
+# Leverage a cache mount to /root/.cache/pip to speed up subsequent builds.
+# Leverage a bind mount to requirements.txt to avoid having to copy them into
+# into this layer.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    --mount=type=bind,source=requirements.txt,target=requirements.txt \
+    python -m pip install -r requirements.txt
 
-# ─── Runtime Configuration ────────────────────────────────────────────────────
-ENV ADMIN_PASSWORD="change-me"
-ENV OLLAMA_TEXT_MODEL="llama3"
-ENV OLLAMA_VISION_MODEL="llava"
-ENV OLLAMA_AUDIO_MODEL="qwen2-audio"
-ENV FLASK_PORT=5000
+# Switch to the non-privileged user to run the application.
+USER appuser
 
-# Expose the dashboard port
+# Copy the source code into the container.
+COPY . .
+
+# Expose the port that the application listens on.
 EXPOSE 5000
 
-# Use gunicorn as the production WSGI server
-# - Preload the app so the neonize client thread starts once
-# - 1 worker because neonize uses a single shared client instance
-# - Increase timeout for the long-running neonize startup
-CMD ["gunicorn", \
-     "--bind", "0.0.0.0:5000", \
-     "--workers", "1", \
-     "--threads", "4", \
-     "--timeout", "120", \
-     "--preload", \
-     "main:app"]
+# Run the application.
+CMD gunicorn 'main:app' --bind=0.0.0.0:5000

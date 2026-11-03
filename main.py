@@ -6,6 +6,7 @@ import time
 import threading
 import base64
 import qrcode
+import re
 from flask import Flask, render_template, jsonify, request
 from neonize.client import NewClient
 from neonize.events import MessageEv, PairStatusEv, ConnectedEv
@@ -17,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "change-me")
-OLLAMA_TEXT_MODEL = os.environ.get("OLLAMA_TEXT_MODEL", "llama3")
+OLLAMA_TEXT_MODEL = os.environ.get("OLLAMA_TEXT_MODEL", "gemma4")
 OLLAMA_VISION_MODEL = os.environ.get("OLLAMA_VISION_MODEL", "llava")
 OLLAMA_AUDIO_MODEL = os.environ.get("OLLAMA_AUDIO_MODEL", "qwen2-audio")
 FLASK_PORT = int(os.environ.get("FLASK_PORT", 5000))
@@ -53,6 +54,47 @@ def query_ollama(prompt, model=OLLAMA_TEXT_MODEL, images=None):
     except Exception as e:
         logger.error(f"Error communicating with Ollama: {e}")
         return "Sorry, I'm having trouble connecting to my brain right now."
+
+
+def format_for_whatsapp(text: str) -> str:
+    """Formats markdown text to WhatsApp supported formatting."""
+    if not text:
+        return text
+    
+    # Bold **text** -> *text*
+    text = re.sub(r'\*\*(.*?)\*\*', r'*\1*', text)
+    # Bold __text__ -> *text*
+    text = re.sub(r'__(.*?)__', r'*\1*', text)
+    
+    # Headers ### Header -> *Header*
+    text = re.sub(r'^#+\s+(.*?)$', r'*\1*', text, flags=re.MULTILINE)
+    
+    # Links [Text](URL) -> Text (URL)
+    text = re.sub(r'\[(.*?)\]\((.*?)\)', r'\1 (\2)', text)
+    
+    # Math $$...$$ or $...$ -> remove $
+    text = re.sub(r'\$\$(.*?)\$\$', r'\1', text)
+    text = re.sub(r'\$(.*?)\$', r'\1', text)
+    
+    # LaTeX text blocks \text{...}
+    text = re.sub(r'\\text\{(.*?)\}', r'\1', text)
+    
+    # LaTeX superscripts and subscripts
+    text = re.sub(r'\^\{(.*?)\}', r'^\1', text)
+    text = re.sub(r'_\{(.*?)\}', r'_\1', text)
+    
+    # LaTeX symbols
+    text = text.replace(r'\times', 'x')
+    text = text.replace(r'\approx', '≈')
+    text = text.replace(r'\odot', 'solar')
+    
+    # Clean up table separators
+    text = re.sub(r'^\s*\|?\s*:?-+:?\s*\|.*$', '', text, flags=re.MULTILINE)
+    
+    # Multiple newlines
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    
+    return text.strip()
 
 
 # ─── Neonize Event Handlers ──────────────────────────────────────────────────
@@ -178,7 +220,9 @@ def on_message(client_instance, message: MessageEv):
 
     # Generate response using Ollama
     images_list = [media_data] if media_data else None
-    response_text = query_ollama(text_content, model=model_to_use, images=images_list)
+    raw_response = query_ollama(text_content, model=model_to_use, images=images_list)
+    
+    response_text = format_for_whatsapp(raw_response)
 
     logger.info(f"Sending response: {response_text}")
 

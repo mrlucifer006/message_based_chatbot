@@ -41,7 +41,7 @@ app_state = {
 | `QREv` | `on_qr` | Captures QR code strings for web display |
 | `ConnectedEv` | `on_connected` | Marks connection as active, clears QR |
 | `PairStatusEv` | `on_pair_status` | Logs device pairing status |
-| `MessageEv` | `on_message` | Handles incoming messages, activation commands, Ollama queries |
+| `MessageEv` | `on_message` | Handles incoming messages, activation commands, Ollama queries. Also applies WhatsApp formatting to AI responses before sending. |
 
 ### API Endpoints
 
@@ -59,7 +59,7 @@ app_state = {
 ### Prerequisites
 - Python 3.8+
 - [Ollama](https://ollama.com/) installed and running locally
-- Required models pulled: `ollama pull llama3`, `ollama pull llava`, `ollama pull qwen2-audio`
+- Required models pulled: `ollama pull gemma4`, `ollama pull llava`, `ollama pull qwen2-audio`
 
 ### Setup
 ```bash
@@ -156,7 +156,7 @@ docker run -d -p 5000:5000 --name whatsapp-bot yourusername/whatsapp-bot:latest
 | Variable | Default | Description |
 |---|---|---|
 | `ADMIN_PASSWORD` | `change-me` | Password for deleting `neonize.db` from the dashboard |
-| `OLLAMA_TEXT_MODEL` | `llama3` | Model for text messages |
+| `OLLAMA_TEXT_MODEL` | `gemma4` | Model for text messages |
 | `OLLAMA_VISION_MODEL` | `llava` | Model for image processing |
 | `OLLAMA_AUDIO_MODEL` | `qwen2-audio` | Model for audio processing |
 | `FLASK_PORT` | `5000` | Dashboard port |
@@ -188,7 +188,7 @@ docker run -d -p 5000:5000 --name whatsapp-bot yourusername/whatsapp-bot:latest
 ### Changing the AI Models
 Configure models via environment variables or at the top of `main.py`:
 ```python
-OLLAMA_TEXT_MODEL = os.environ.get("OLLAMA_TEXT_MODEL", "llama3")
+OLLAMA_TEXT_MODEL = os.environ.get("OLLAMA_TEXT_MODEL", "gemma4")
 OLLAMA_VISION_MODEL = os.environ.get("OLLAMA_VISION_MODEL", "llava")
 OLLAMA_AUDIO_MODEL = os.environ.get("OLLAMA_AUDIO_MODEL", "qwen2-audio")
 ```
