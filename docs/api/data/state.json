@@ -1,0 +1,13 @@
+{
+  "is_connected": false,
+  "start_time": 1772614800,
+  "active_users": [
+    "919876543210@s.whatsapp.net"
+  ],
+  "pair_status": null,
+  "models": {
+    "text": "gemma4",
+    "vision": "llava",
+    "audio": "qwen2-audio"
+  }
+}
