@@ -1,0 +1,232 @@
+/**
+ * WhatsApp Bot Dashboard - Replica Stylesheet
+ * Cyberpunk Dark Theme / Neon Terminal Aesthetic
+ */
+
+:root {
+    --primary: #0df20d;
+    --primary-rgb: 13, 242, 13;
+    --primary-muted: rgba(13, 242, 13, 0.15);
+    --primary-border: rgba(13, 242, 13, 0.3);
+    --primary-glow: 0 0 15px rgba(13, 242, 13, 0.3);
+    --bg-dark: #050a05;
+    --card-dark: #0a140a;
+    --card-border: rgba(13, 242, 13, 0.2);
+    --danger: #ff003c;
+    --danger-rgb: 255, 0, 60;
+    --danger-muted: rgba(255, 0, 60, 0.15);
+    --danger-border: rgba(255, 0, 60, 0.4);
+    --danger-glow: 0 0 15px rgba(255, 0, 60, 0.3);
+    --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+}
+
+/* Base & Reset */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: var(--font-display);
+    background-color: var(--bg-dark);
+    color: #e2e8f0;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+}
+
+/* Cyber Grid Background */
+.cyber-grid {
+    background-image: 
+        linear-gradient(to right, rgba(13, 242, 13, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(13, 242, 13, 0.05) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-attachment: fixed;
+}
+
+/* Neon utilities */
+.neon-glow {
+    box-shadow: 0 0 12px rgba(13, 242, 13, 0.25);
+}
+
+.neon-glow-lg {
+    box-shadow: 0 0 25px rgba(13, 242, 13, 0.35);
+}
+
+.neon-border {
+    border: 1px solid var(--primary-border);
+}
+
+.neon-border-danger {
+    border: 1px solid var(--danger-border);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #050a05;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(13, 242, 13, 0.3);
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(13, 242, 13, 0.6);
+}
+
+/* Modals */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+}
+
+.modal-overlay.active {
+    display: flex;
+    opacity: 1;
+}
+
+.modal-content {
+    transform: scale(0.95);
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-overlay.active .modal-content {
+    transform: scale(1);
+}
+
+/* Toast Notifications */
+.toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.toast {
+    pointer-events: auto;
+    padding: 12px 20px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    max-width: 400px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.toast.success {
+    background: rgba(10, 25, 10, 0.95);
+    border: 1px solid rgba(13, 242, 13, 0.5);
+    color: var(--primary);
+    box-shadow: 0 0 15px rgba(13, 242, 13, 0.2);
+}
+
+.toast.error {
+    background: rgba(25, 10, 10, 0.95);
+    border: 1px solid rgba(255, 0, 60, 0.5);
+    color: var(--danger);
+    box-shadow: 0 0 15px rgba(255, 0, 60, 0.2);
+}
+
+.toast.info {
+    background: rgba(10, 15, 25, 0.95);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    color: #38bdf8;
+    box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(110%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideOut {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(110%);
+        opacity: 0;
+    }
+}
+
+/* Demo Toolbar / Banner */
+.demo-banner {
+    background: linear-gradient(90deg, rgba(13, 242, 13, 0.12), rgba(6, 78, 59, 0.25));
+    border-bottom: 1px solid rgba(13, 242, 13, 0.3);
+}
+
+/* Chat Simulator Styles */
+.chat-window {
+    background: #0b141a;
+    background-image: 
+        radial-gradient(rgba(13, 242, 13, 0.03) 1px, transparent 1px);
+    background-size: 16px 16px;
+}
+
+.bubble-user {
+    background: #005c4b;
+    color: #e9edef;
+    border-top-right-radius: 0;
+}
+
+.bubble-bot {
+    background: #202c33;
+    color: #e9edef;
+    border-top-left-radius: 0;
+}
+
+/* Scan line overlay (Cyberpunk subtle effect) */
+.scanlines {
+    position: relative;
+}
+.scanlines::after {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+    background-size: 100% 4px;
+    z-index: 20;
+    pointer-events: none;
+    opacity: 0.15;
+}
+
+/* Pulse Glow Keyframes */
+@keyframes pulseGlow {
+    0%, 100% {
+        box-shadow: 0 0 10px rgba(13, 242, 13, 0.2);
+    }
+    50% {
+        box-shadow: 0 0 20px rgba(13, 242, 13, 0.45);
+    }
+}
+
+.animate-pulse-glow {
+    animation: pulseGlow 2.5s infinite;
+}
