@@ -1,55 +1,45 @@
-# WhatsApp Gemma4 Chatbot
+# WhatsApp Chatbot with Local AI
 
-A Python-based WhatsApp chatbot powered by the [Ollama](https://ollama.com/) local AI model runner and the `neonize` library. 
+A WhatsApp bot that answers messages using models running on your own computer through [Ollama](https://ollama.com/). A small Flask dashboard shows the pairing QR code and connection status.
 
-This bot listens to your WhatsApp messages, triggers activation or deactivation via special keywords, and uses the `gemma4` model locally to generate conversational responses to user messages.
+**Dashboard demo:** https://mrlucifer006.github.io/message_based_chatbot/ (simulated, not connected to a bot)
 
 ## Features
 
-- **WhatsApp Integration**: Hooks into WhatsApp Web using the `neonize` library.
-- **Multimodal AI Processing**: Queries a locally running Ollama instance to handle text (`gemma4`), images (`llava`), and audio (`qwen2-audio`).
-- **Activation/Deactivation Toggle**: Users can turn the bot on (`destruction`) and off (`bellion`) per-chat using specific keywords.
-- **Self-Message Filtering**: Ignores messages sent from other devices to avoid infinite loops or the bot replying to itself.
-- **Developer Dashboard**: A built-in web interface at `http://localhost:5000` to monitor status, view pairing QR codes, and manage the database.
+- Sends text to `gemma4`, images to `llava` and audio to `qwen2-audio`; audio support is experimental
+- Each sender turns the bot on with `destruction` and off with `bellion`
+- Converts Markdown replies to WhatsApp formatting
+- Dashboard with QR pairing, live status and a password-protected session reset
 
-## Prerequisites
+## Tech stack
 
-1. **Python 3.8+**
-2. **Ollama**: You must have [Ollama](https://ollama.com/) installed and running locally on your machine.
-3. **Llama Models**: Pull the required models via Ollama.
-   - Text Model: `ollama run gemma4`
-   - Vision Model (for images): `ollama run llava`
-   - Audio Model (for audio): `ollama run qwen2-audio` (or your preferred compatible audio model).
-4. **FFmpeg**: Required by `neonize` for handling media. Make sure FFmpeg is installed and added to your system's PATH, or use the pre-packaged FFmpeg directory.
+Python, Flask, neonize (WhatsApp client), Ollama, Docker
 
-## Installation
+## How to run
 
-1. Clone or download this project.
-2. Install the required Python dependencies:
+1. Install Ollama and pull the models you want:
+
+   ```bash
+   ollama pull gemma4
+   ollama pull llava
+   ollama pull qwen2-audio
+   ```
+
+2. Set your own `ADMIN_PASSWORD` environment variable, then start the bot:
+
    ```bash
    pip install -r requirements.txt
-   ```
-   *(This will install `neonize`, `requests`, and `ollama`.)*
-
-## Usage
-
-1. **Start the Bot**: Run the main script.
-   ```bash
    python main.py
    ```
-2. **Scan the QR Code**: Open the dashboard at `http://localhost:5000`. The first time you run the bot, a QR code will be displayed here. Scan it using your WhatsApp app to pair the device.
-3. **Bot State Commands**: In any WhatsApp conversation with the number hosting the bot, use the following commands:
-   - `destruction`: Activates the bot for that specific user "chat". The bot will reply with "Bot Activated. Stand by for relay."
-   - `bellion`: Deactivates the bot. The bot will stop routing messages to Gemma4 and reply with "Bot Deactivated. Relay stopped."
 
-Once activated via the `destruction` command, any subsequent text messages sent by the user will be routed to the local Ollama instance, and the bot will reply with the generated response.
+3. Open http://localhost:5000 and scan the QR code with WhatsApp.
 
-## Documentation
-
-- **[Developer Guide](DEVELOPER_GUIDE.md)**: Instructions on local development, Docker deployment, and extending the codebase.
-- **[Project Details](PROJECT_DETAILS.md)**: An in-depth overview of the application components and data flows.
+The model names can be changed with `OLLAMA_TEXT_MODEL`, `OLLAMA_VISION_MODEL` and `OLLAMA_AUDIO_MODEL`.
 
 ## Notes
 
-- Session data is saved locally to `neonize.db`. If you need to re-authenticate or reset the connection, you can delete this file and restart the script.
-- The bot handles exceptions to ensure graceful degradation if the Ollama service is not running or unreachable.
+- Student project. `AI summit/` holds the presentation files.
+- Pairing creates `neonize.db`, which gives access to the linked WhatsApp account. Keep it private and never commit it.
+- Which senders have the bot switched on is kept in memory and resets on restart.
+- The Docker files are a starting point: the container still needs a route to Ollama on the host and a volume for the session.
+- More detail: [developer guide](DEVELOPER_GUIDE.md), [project details](PROJECT_DETAILS.md) (parts of both are out of date).
