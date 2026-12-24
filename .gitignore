@@ -1,1 +1,7 @@
 ffmpeg/
+
+# Local data of the bot and settings
+neonize.db*
+*.sqlite3*
+.env
+__pycache__/

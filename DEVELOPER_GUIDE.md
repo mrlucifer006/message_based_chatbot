@@ -92,6 +92,9 @@ Open `http://localhost:5000` (or your server's IP) to access the dashboard.
 # Build the image
 docker build -t whatsapp-bot .
 
+# Create the session file first, or Docker makes a folder with that name
+touch neonize.db
+
 # Run the container
 docker run -d \
   --name whatsapp-bot \
